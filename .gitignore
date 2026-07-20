@@ -1,0 +1,21 @@
+# Bicep/ARM artifacts
+*.jsonc
+*.parameters.generated.json
+
+# Local environment
+.env
+.env.*
+
+# VS Code
+.vscode/
+
+# Python
+__pycache__/
+*.pyc
+
+# PowerShell
+*.log
+
+# OS files
+.DS_Store
+Thumbs.db

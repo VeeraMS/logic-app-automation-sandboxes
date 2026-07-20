@@ -1,0 +1,96 @@
+{
+  "definition": {
+    "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2019-05-01/workflowdefinition.json#",
+    "contentVersion": "1.0.0.0",
+    "triggers": {
+      "manual": {
+        "type": "Request",
+        "kind": "Http",
+        "inputs": {
+          "schema": {
+            "type": "object",
+            "properties": {
+              "jobParameters": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    "actions": {
+      "Create_Automation_Job": {
+        "type": "Http",
+        "inputs": {
+          "method": "POST",
+          "uri": "@{concat('https://management.azure.com/subscriptions/', appsetting('SUBSCRIPTION_ID'), '/resourceGroups/', appsetting('RESOURCE_GROUP'), '/providers/Microsoft.Automation/automationAccounts/', appsetting('AUTOMATION_ACCOUNT_NAME'), '/jobs/', guid(), '?api-version=2023-11-01')}",
+          "headers": {
+            "Content-Type": "application/json"
+          },
+          "body": {
+            "properties": {
+              "runbook": {
+                "name": "@{appsetting('RUNBOOK_NAME')}"
+              },
+              "parameters": "@{triggerBody()?['jobParameters']}"
+            }
+          },
+          "authentication": {
+            "type": "ManagedServiceIdentity",
+            "audience": "https://management.azure.com/"
+          }
+        },
+        "runAfter": {}
+      },
+      "Wait_20_Seconds": {
+        "type": "Wait",
+        "inputs": {
+          "interval": {
+            "count": 20,
+            "unit": "Second"
+          }
+        },
+        "runAfter": {
+          "Create_Automation_Job": [
+            "Succeeded"
+          ]
+        }
+      },
+      "Get_Job_Status": {
+        "type": "Http",
+        "inputs": {
+          "method": "GET",
+          "uri": "@{concat('https://management.azure.com', body('Create_Automation_Job')?['id'], '?api-version=2023-11-01')}",
+          "authentication": {
+            "type": "ManagedServiceIdentity",
+            "audience": "https://management.azure.com/"
+          }
+        },
+        "runAfter": {
+          "Wait_20_Seconds": [
+            "Succeeded"
+          ]
+        }
+      },
+      "Return_Response": {
+        "type": "Response",
+        "kind": "Http",
+        "inputs": {
+          "statusCode": 200,
+          "body": {
+            "jobId": "@{body('Create_Automation_Job')?['name']}",
+            "jobStatus": "@{body('Get_Job_Status')?['properties']?['status']}",
+            "jobIdResourcePath": "@{body('Create_Automation_Job')?['id']}"
+          }
+        },
+        "runAfter": {
+          "Get_Job_Status": [
+            "Succeeded"
+          ]
+        }
+      }
+    },
+    "outputs": {}
+  },
+  "kind": "Stateful"
+}
